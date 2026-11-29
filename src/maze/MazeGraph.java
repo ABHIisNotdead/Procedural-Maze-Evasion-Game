@@ -335,27 +335,46 @@ public class MazeGraph {
     private void generateCavern(Random rng) {
         generateKruskal(rng);
 
+        // Preserve Kruskal spanning-tree backbone so connectivity is 100% guaranteed
+        boolean[][] backbone = new boolean[baseRows][baseCols];
         for (int r = 1; r < baseRows - 1; r++) {
             for (int c = 1; c < baseCols - 1; c++) {
-                if (baseGrid[r][c] == WALL && rng.nextDouble() < 0.35) {
+                if (baseGrid[r][c] == PATH) {
+                    backbone[r][c] = true;
+                }
+            }
+        }
+
+        // Lightly erode 8% of internal walls to seed small cave pockets
+        for (int r = 1; r < baseRows - 1; r++) {
+            for (int c = 1; c < baseCols - 1; c++) {
+                if (baseGrid[r][c] == WALL && rng.nextDouble() < 0.08) {
                     baseGrid[r][c] = PATH;
                     generationSteps.add(new GenerationStep(r, c, PATH, "CAVERN"));
                 }
             }
         }
 
+        // 2 Cellular Automata smoothing passes preserving thin 1-tile interior walls (threshold 3 for WALL)
         int[][] temp = new int[baseRows][baseCols];
-        for (int r = 1; r < baseRows - 1; r++) {
-            for (int c = 1; c < baseCols - 1; c++) {
-                int wallCount = countWallNeighbors(r, c);
-                temp[r][c] = (wallCount >= 5) ? WALL : PATH;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int r = 1; r < baseRows - 1; r++) {
+                for (int c = 1; c < baseCols - 1; c++) {
+                    if (backbone[r][c]) {
+                        temp[r][c] = PATH;
+                    } else {
+                        int wallCount = countWallNeighbors(r, c);
+                        int threshold = (baseGrid[r][c] == WALL) ? 3 : 6;
+                        temp[r][c] = (wallCount >= threshold) ? WALL : PATH;
+                    }
+                }
             }
-        }
-        for (int r = 1; r < baseRows - 1; r++) {
-            for (int c = 1; c < baseCols - 1; c++) {
-                if (baseGrid[r][c] != temp[r][c]) {
-                    baseGrid[r][c] = temp[r][c];
-                    generationSteps.add(new GenerationStep(r, c, temp[r][c], "CAVERN"));
+            for (int r = 1; r < baseRows - 1; r++) {
+                for (int c = 1; c < baseCols - 1; c++) {
+                    if (baseGrid[r][c] != temp[r][c]) {
+                        baseGrid[r][c] = temp[r][c];
+                        generationSteps.add(new GenerationStep(r, c, temp[r][c], "CAVERN"));
+                    }
                 }
             }
         }
